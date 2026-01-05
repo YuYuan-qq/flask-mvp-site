@@ -1,0 +1,1 @@
+每周运行一次weekly_snapshot_fetch.py，生成快照：mvp_scores.db

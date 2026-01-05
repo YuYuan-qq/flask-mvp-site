@@ -1,0 +1,4 @@
+cd /dG:\python-testfile\MFL-Owner-main\mvp_site
+python weekly_snapshot_fetch.py
+python weekly_snapshot_fetch2025.py
+python app.py

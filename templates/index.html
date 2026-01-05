@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>MVP 积分历史查询</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="p-4">
+<div class="container">
+  <h2 class="mb-4">MVP 积分历史查询（支持选择周快照）</h2>
+
+  <!-- ✅ 第一行：选择版本 / 队伍 / 成员 -->
+  <div class="row g-3 mb-3">
+
+    <!-- 快照版本选择 -->
+    <div class="col-md-3">
+      <label class="form-label">数据版本（快照）</label>
+      <select id="snapshotSelect" class="form-select"></select>
+    </div>
+
+    <!-- 队伍选择 -->
+    <div class="col-md-4">
+      <label class="form-label">队伍</label>
+      <select id="teamSelect" class="form-select"></select>
+    </div>
+
+    <!-- 成员选择 -->
+    <div class="col-md-5">
+      <label class="form-label">成员</label>
+      <select id="memberSelect" class="form-select"></select>
+    </div>
+
+  </div>
+
+  <button id="queryBtn" class="btn btn-primary mb-4">立即查询</button>
+
+  <!-- ✅ 查询结果展示 -->
+  <div id="resultCard" class="card p-3" style="display:none;">
+    <div class="d-flex justify-content-between align-items-center">
+      <h5 id="resultName" class="mb-0">成员：-</h5>
+      <span class="badge bg-secondary" id="resultSnapshot">快照：-</span>
+    </div>
+
+    <ul class="list-group mt-3">
+      <li class="list-group-item">MVP计分总数：<b id="totalScore">-</b></li>
+      <li class="list-group-item">公演门票计分：<b id="ticketScore">-</b></li>
+      <li class="list-group-item">口袋48特权计分：<b id="vipScore">-</b></li>
+      <li class="list-group-item">公演直播计分：<b id="liveScore">-</b></li>
+      <li class="list-group-item">星梦值计分：<b id="dreamScore">-</b></li>
+    </ul>
+  </div>
+
+  <!-- ✅ 提示区域 -->
+  <div class="alert alert-info mt-4" role="alert">
+    提示：你可以选择不同的“数据版本（快照）”查看历史周的积分数据。
+  </div>
+</div>
+
+<script>
+let teamMemberData = null; // 当前快照下的队伍&成员数据
+
+// ✅ 1）加载快照列表（历史版本）
+async function loadSnapshots() {
+  const res = await fetch("/api/snapshots");
+  const data = await res.json();
+
+  if (!data.success) {
+    alert("快照列表获取失败！");
+    return;
+  }
+
+  const snapshots = data.snapshots; // ["2026-01-05", "2026-01-12", ...]
+  const snapshotSelect = document.getElementById("snapshotSelect");
+  snapshotSelect.innerHTML = "";
+
+  snapshots.forEach(s => {
+    const opt = document.createElement("option");
+    opt.value = s;
+    opt.textContent = s;
+    snapshotSelect.appendChild(opt);
+  });
+
+  // ✅ 默认选最新快照（列表第一个）
+  if (snapshots.length > 0) {
+    snapshotSelect.value = snapshots[0];
+    await loadConditionCached(); // 加载该快照下队伍成员
+  } else {
+    alert("没有快照数据，请先运行 weekly_snapshot_fetch.py 抓取一次！");
+  }
+}
+
+// ✅ 2）根据快照，加载队伍&成员数据
+async function loadConditionCached() {
+  const snapshotId = document.getElementById("snapshotSelect").value;
+
+  const res = await fetch(`/api/condition_cached?snapshot_id=${snapshotId}`);
+  const data = await res.json();
+
+  if (!data.success) {
+    alert("队伍成员数据获取失败！");
+    return;
+  }
+
+  teamMemberData = data.content.teamMemberData;  // [{teamName,teamId,starInfos:[...]}]
+
+  // ✅ 填队伍下拉框
+  const teamSelect = document.getElementById("teamSelect");
+  teamSelect.innerHTML = "";
+
+  teamMemberData.forEach((team, idx) => {
+    const opt = document.createElement("option");
+    opt.value = idx; // 用 index 方便取 teamMemberData[idx]
+    opt.textContent = team.teamName;
+    teamSelect.appendChild(opt);
+  });
+
+  // ✅ 默认加载第一个队伍成员
+  loadMembers();
+}
+
+// ✅ 3）队伍变化时，更新成员下拉框
+function loadMembers() {
+  const teamIndex = document.getElementById("teamSelect").value;
+  const members = teamMemberData[teamIndex].starInfos;
+
+  const memberSelect = document.getElementById("memberSelect");
+  memberSelect.innerHTML = "";
+
+  members.forEach(m => {
+    const opt = document.createElement("option");
+    opt.value = m.memberId;       // 查询用
+    opt.textContent = m.memberName;
+    memberSelect.appendChild(opt);
+  });
+}
+
+// ✅ 4）点击按钮，查询该快照下成员积分
+async function queryScore() {
+  const snapshotId = document.getElementById("snapshotSelect").value;
+  const memberSelect = document.getElementById("memberSelect");
+  const memberId = memberSelect.value;
+  const memberName = memberSelect.options[memberSelect.selectedIndex].textContent;
+
+  const res = await fetch(`/api/mvp_cached?snapshot_id=${snapshotId}&memberId=${memberId}`);
+  const data = await res.json();
+
+  if (!data.success) {
+    alert("查询失败：" + data.message);
+    return;
+  }
+
+  const c = data.content;
+
+  document.getElementById("resultCard").style.display = "block";
+  document.getElementById("resultName").textContent = "成员：" + memberName;
+  document.getElementById("resultSnapshot").textContent = "快照：" + snapshotId;
+
+  document.getElementById("totalScore").textContent = c.totalScore;
+  document.getElementById("ticketScore").textContent = c.openLiveTicketScore;
+  document.getElementById("vipScore").textContent = c.pocketVipScore;
+  document.getElementById("liveScore").textContent = c.openLiveScore;
+  document.getElementById("dreamScore").textContent = c.tenYearEpScore;
+}
+
+// ✅ 绑定事件
+document.getElementById("snapshotSelect").addEventListener("change", loadConditionCached);
+document.getElementById("teamSelect").addEventListener("change", loadMembers);
+document.getElementById("queryBtn").addEventListener("click", queryScore);
+
+// ✅ 页面加载：先加载快照列表，再加载队伍成员
+loadSnapshots();
+</script>
+
+</body>
+</html>
