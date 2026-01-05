@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify, render_template
 import sqlite3
+import os
 
 app = Flask(__name__)
 DB_NAME = "mvp_scores.db"
@@ -9,7 +10,8 @@ def index():
     return render_template("index.html")
 
 def get_conn():
-    return sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(DB_NAME, check_same_thread=False)
+    return conn
 
 @app.route("/api/snapshots")
 def api_snapshots():
@@ -92,5 +94,7 @@ def api_mvp_cached():
             "tenYearEpScore": row[6]
         }
     })
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=True)  # 本地 debug 可以 True

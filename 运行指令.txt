@@ -2,3 +2,40 @@ cd /dG:\python-testfile\MFL-Owner-main\mvp_site
 python weekly_snapshot_fetch.py
 python weekly_snapshot_fetch2025.py
 python app.py
+
+git config --global user.name "YuYuan-qq"
+git config --global user.email "1484785515@qq.com"
+
+
+
+
+
+✅ 四、部署上线（别人也能访问）
+
+你可以选择很简单的云平台：
+
+✅ 方案 1：Render（新手友好）
+
+上传到 GitHub
+
+Render 创建 Web Service
+
+选择 Python + python app.py
+
+自动生成网址
+
+这是我最推荐你用的方式，最省事。
+
+✅ 方案 2：Railway（也非常简单）
+
+类似 Render。
+
+✅ 方案 3：阿里云/腾讯云（最自由）
+
+需要你自己：
+
+配 nginx
+
+运行 gunicorn
+
+配域名+https
